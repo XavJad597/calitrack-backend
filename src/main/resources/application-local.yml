@@ -1,0 +1,5 @@
+# Local development (default profile)
+management:
+  endpoint:
+    health:
+      show-details: always

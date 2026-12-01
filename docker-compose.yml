@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:17          # keep the same major version as the Supabase project
+    container_name: calitrack-db
+    env_file: .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  mail:
+    image: axllent/mailpit
+    container_name: calitrack-mail
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # web UI
+
+volumes:
+  pgdata:
