@@ -20,7 +20,7 @@ spring:
 
 app:
   jwt-secret: ${JWT_SECRET:change-me-local-only-32-chars-min}
-  off-user-agent: "CaliTrack/0.1 (contact: set-your-email)"
+  off-user-agent: "CaliTrack/0.1 (${OFF_CONTACT_EMAIL:set-OFF_CONTACT_EMAIL})"   # OFF format: AppName/Version (ContactEmail)
 
 management:
   endpoints:
