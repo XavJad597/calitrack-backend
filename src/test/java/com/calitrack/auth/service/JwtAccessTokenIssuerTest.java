@@ -33,7 +33,7 @@ class JwtAccessTokenIssuerTest {
 
     private final SecretKey key = new SecretKeySpec(
             "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-    private final AppProperties props = new AppProperties("unused", Duration.ofMinutes(15), Duration.ofDays(30), "test");
+    private final AppProperties props = new AppProperties("unused", Duration.ofMinutes(15), Duration.ofDays(30), "test", "no-reply@test.local");
     private final AccessTokenIssuer issuer = new JwtAccessTokenIssuer(
             new NimbusJwtEncoder(new ImmutableSecret<>(key)), props, Clock.fixed(NOW, ZoneOffset.UTC));
 

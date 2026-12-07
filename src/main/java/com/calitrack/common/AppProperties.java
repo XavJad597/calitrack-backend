@@ -18,5 +18,7 @@ public record AppProperties(
         /** Lifetime of a refresh token. Can be revoked, because it is stored in the database. */
         @DefaultValue("P30D") Duration refreshTokenTtl,
         /** User-Agent for Open Food Facts requests: AppName/Version (ContactEmail). */
-        String offUserAgent) {
+        String offUserAgent,
+        /** From address of emails (password reset codes). */
+        @DefaultValue("no-reply@calitrack.local") String mailFrom) {
 }

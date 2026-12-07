@@ -1,6 +1,10 @@
 package com.calitrack.auth.controller;
 
 import com.calitrack.auth.service.AuthService;
+import com.calitrack.auth.service.PasswordResetService;
+import com.calitrack.auth.ForgotPasswordRequest;
+import com.calitrack.auth.ResetPasswordRequest;
+import com.calitrack.auth.VerifyResetCodeRequest;
 import com.calitrack.auth.LoginRequest;
 import com.calitrack.auth.RefreshRequest;
 import com.calitrack.auth.RegisterRequest;
@@ -20,9 +24,11 @@ import jakarta.validation.Valid;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordReset;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, PasswordResetService passwordReset) {
         this.authService = authService;
+        this.passwordReset = passwordReset;
     }
 
     @PostMapping("/register")
@@ -45,5 +51,24 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@Valid @RequestBody RefreshRequest request) {
         authService.logout(request.refreshToken());
+    }
+
+    /** Always 204, also for an unknown email. */
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordReset.requestCode(request.email());
+    }
+
+    @PostMapping("/verify-reset-code")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyResetCode(@Valid @RequestBody VerifyResetCodeRequest request) {
+        passwordReset.verifyCode(request.email(), request.code());
+    }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordReset.resetPassword(request.email(), request.code(), request.newPassword());
     }
 }

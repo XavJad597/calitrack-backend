@@ -43,6 +43,12 @@ public class User {
         this.updatedAt = now;
     }
 
+    /** Used by the password reset. */
+    public void changePasswordHash(String newHash, Instant now) {
+        this.passwordHash = newHash;
+        this.updatedAt = now;
+    }
+
     public UUID getId() {
         return id;
     }

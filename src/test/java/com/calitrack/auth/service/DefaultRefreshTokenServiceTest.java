@@ -32,7 +32,7 @@ class DefaultRefreshTokenServiceTest {
     private static final UUID USER_ID = UUID.randomUUID();
 
     private final RefreshTokenRepository repository = mock(RefreshTokenRepository.class);
-    private final AppProperties props = new AppProperties("unused", Duration.ofMinutes(15), Duration.ofDays(30), "test");
+    private final AppProperties props = new AppProperties("unused", Duration.ofMinutes(15), Duration.ofDays(30), "test", "no-reply@test.local");
     private final RefreshTokenService service = new DefaultRefreshTokenService(
             repository, props, Clock.fixed(NOW, ZoneOffset.UTC));
 

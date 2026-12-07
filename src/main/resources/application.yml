@@ -20,6 +20,7 @@ spring:
 
 app:
   jwt-secret: ${JWT_SECRET:change-me-local-only-32-chars-min}
+  mail-from: ${MAIL_FROM:no-reply@calitrack.local}
   off-user-agent: "CaliTrack/0.1 (${OFF_CONTACT_EMAIL:set-OFF_CONTACT_EMAIL})"   # OFF format: AppName/Version (ContactEmail)
 
 management:
