@@ -20,8 +20,12 @@ public final class CalorieCalculator {
         boolean male = "male".equals(sex);
         double bmr = 10 * weightKg.doubleValue() + 6.25 * heightCm.doubleValue() - 5 * ageYears + (male ? 5 : -161);
         double raw = bmr * activityFactor(activityLevel) + objectiveDelta(objective);
-        double floor = male ? 1500 : 1200;
-        return (int) (Math.round(Math.max(raw, floor) / 10.0) * 10);
+        return (int) (Math.round(Math.max(raw, calorieFloor(sex)) / 10.0) * 10);
+    }
+
+    /** Lowest target we allow: 1,500 kcal for men, 1,200 for women. */
+    public static int calorieFloor(String sex) {
+        return "male".equals(sex) ? 1500 : 1200;
     }
 
     public static Macros macros(int kcal) {

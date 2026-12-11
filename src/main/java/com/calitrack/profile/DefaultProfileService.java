@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calitrack.common.ApiException;
+import com.calitrack.goal.GoalRepository;
 
 @Service
 public class DefaultProfileService implements ProfileService {
@@ -18,10 +19,12 @@ public class DefaultProfileService implements ProfileService {
     static final int MIN_AGE = 18;
 
     private final ProfileRepository profiles;
+    private final GoalRepository goals;
     private final Clock clock;
 
-    public DefaultProfileService(ProfileRepository profiles, Clock clock) {
+    public DefaultProfileService(ProfileRepository profiles, GoalRepository goals, Clock clock) {
         this.profiles = profiles;
+        this.goals = goals;
         this.clock = clock;
     }
 
@@ -38,13 +41,31 @@ public class DefaultProfileService implements ProfileService {
         try {
             profiles.upsertProfile(userId, request.sex().toUpperCase(), request.dateOfBirth(), request.heightCm(),
                     dbActivity(request.activityLevel()), request.objective().toUpperCase());
-            profiles.insertGoal(userId, today, suggested, request.targetKcal(),
+            goals.insertGoal(userId, today, suggested, request.targetKcal(),
                     CalorieCalculator.macros(request.targetKcal()), request.weightKg(), CALC_VERSION);
             profiles.insertWeight(userId, today, request.weightKg());
         } catch (DataIntegrityViolationException e) {
             // The only foreign key is users(id): the account was deleted while the token was still valid.
             throw ApiException.unauthorized("Account no longer exists");
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProfileResponse get(UUID userId) {
+        ProfileRepository.ProfileRow row = profiles.findProfile(userId)
+                .orElseThrow(() -> ApiException.notFound("Profile not set up yet"));
+        return new ProfileResponse(row.displayName(), row.sex().toLowerCase(), row.dateOfBirth(), row.heightCm(),
+                profiles.findLatestWeightKg(userId).orElse(null), appActivity(row.activityLevel()),
+                row.objective().toLowerCase());
+    }
+
+    private static String appActivity(String dbValue) {
+        return switch (dbValue) {
+            case "VERY_ACTIVE" -> "very";
+            case "EXTRA_ACTIVE" -> "extra";
+            default -> dbValue.toLowerCase();
+        };
     }
 
     private static String dbActivity(String id) {

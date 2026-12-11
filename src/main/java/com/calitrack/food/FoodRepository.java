@@ -1,0 +1,95 @@
+package com.calitrack.food;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * A user sees every shared food (OFF, SEED, COMMUNITY) and their own CUSTOM foods, never another
+ * user's CUSTOM food. Search runs on our own table only (never on the OFF API).
+ */
+@Repository
+public class FoodRepository {
+
+    private static final String SUMMARY_COLUMNS = """
+            f.id, f.source, f.name, f.brand, f.barcode, f.basis, f.kcal_per_100, f.protein_per_100,
+            f.carbs_per_100, f.fat_per_100, f.verified, f.image_ref
+            """;
+
+    private final JdbcClient jdbc;
+
+    public FoodRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /**
+     * Matches names containing the text or similar to it (typos). Order: names starting with the text,
+     * then own foods, curated foods, OFF, community; then closest spelling, then shorter names.
+     */
+    public List<FoodSummary> search(UUID userId, String text, int limit) {
+        String escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return jdbc.sql("SELECT " + SUMMARY_COLUMNS + """
+                       , p.id AS portion_id, p.label AS portion_label, p.amount AS portion_amount
+                FROM foods f
+                LEFT JOIN food_portions p ON p.food_id = f.id AND p.is_default
+                WHERE (f.owner_id IS NULL OR f.owner_id = :userId)
+                  AND (f.name ILIKE :contains OR f.name % :text)
+                ORDER BY (f.name ILIKE :prefix) DESC,
+                         CASE f.source WHEN 'CUSTOM' THEN 0 WHEN 'SEED' THEN 1 WHEN 'OFF' THEN 2 ELSE 3 END,
+                         similarity(f.name, :text) DESC,
+                         length(f.name),
+                         f.name
+                LIMIT :limit
+                """)
+                .param("userId", userId)
+                .param("text", text)
+                .param("contains", "%" + escaped + "%")
+                .param("prefix", escaped + "%")
+                .param("limit", limit)
+                .query(FoodRepository::toSummary)
+                .list();
+    }
+
+    public Optional<FoodDetail> findVisible(UUID userId, long foodId) {
+        Optional<FoodSummary> food = jdbc.sql("SELECT " + SUMMARY_COLUMNS + """
+                       , NULL::bigint AS portion_id, NULL::text AS portion_label, NULL::numeric AS portion_amount
+                FROM foods f
+                WHERE f.id = :id AND (f.owner_id IS NULL OR f.owner_id = :userId)
+                """)
+                .param("id", foodId)
+                .param("userId", userId)
+                .query(FoodRepository::toSummary)
+                .optional();
+        return food.map(f -> new FoodDetail(f.id(), f.source(), f.name(), f.brand(), f.barcode(), f.basis(),
+                f.kcalPer100(), f.proteinPer100(), f.carbsPer100(), f.fatPer100(), f.verified(), f.imageRef(),
+                findPortions(foodId)));
+    }
+
+    private List<PortionResponse> findPortions(long foodId) {
+        return jdbc.sql("""
+                SELECT id, label, amount, is_default FROM food_portions
+                WHERE food_id = :foodId ORDER BY sort_order, id
+                """)
+                .param("foodId", foodId)
+                .query((rs, n) -> new PortionResponse(rs.getLong("id"), rs.getString("label"),
+                        rs.getBigDecimal("amount"), rs.getBoolean("is_default")))
+                .list();
+    }
+
+    private static FoodSummary toSummary(ResultSet rs, int rowNum) throws SQLException {
+        long portionId = rs.getLong("portion_id");
+        PortionResponse defaultPortion = rs.wasNull() ? null
+                : new PortionResponse(portionId, rs.getString("portion_label"), rs.getBigDecimal("portion_amount"),
+                        true);
+        return new FoodSummary(rs.getLong("id"), rs.getString("source"), rs.getString("name"),
+                rs.getString("brand"), rs.getString("barcode"), rs.getString("basis"),
+                rs.getBigDecimal("kcal_per_100"), rs.getBigDecimal("protein_per_100"),
+                rs.getBigDecimal("carbs_per_100"), rs.getBigDecimal("fat_per_100"), rs.getBoolean("verified"),
+                rs.getString("image_ref"), defaultPortion);
+    }
+}

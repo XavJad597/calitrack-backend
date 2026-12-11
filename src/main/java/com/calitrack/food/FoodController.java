@@ -1,0 +1,35 @@
+package com.calitrack.food;
+
+import java.util.List;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.calitrack.common.CurrentUser;
+
+@RestController
+@RequestMapping("/api/foods")
+public class FoodController {
+
+    private final FoodService foodService;
+
+    public FoodController(FoodService foodService) {
+        this.foodService = foodService;
+    }
+
+    @GetMapping
+    public List<FoodSummary> search(@AuthenticationPrincipal Jwt jwt, @RequestParam("q") String text,
+            @RequestParam(name = "limit", defaultValue = "20") int limit) {
+        return foodService.search(CurrentUser.id(jwt), text, limit);
+    }
+
+    @GetMapping("/{id}")
+    public FoodDetail get(@AuthenticationPrincipal Jwt jwt, @PathVariable("id") long id) {
+        return foodService.get(CurrentUser.id(jwt), id);
+    }
+}
