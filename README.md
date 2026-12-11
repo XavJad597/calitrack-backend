@@ -46,6 +46,25 @@ Mailpit inbox: http://localhost:8025
 - Errors: RFC 9457 problem JSON with a top-level `message`, plus `errors` (field -> message) on validation.
 - Set `JWT_SECRET` (32+ characters) in `.env` for anything other than local dev; `prod` refuses the default.
 
+## Diary API
+
+All endpoints need the Bearer access token; the user id always comes from the token.
+
+| Method | Path | Body / query | Result |
+|---|---|---|---|
+| GET | `/api/diary?date=YYYY-MM-DD` | - | 200 `{date, entries[], totals{kcal,proteinG,carbsG,fatG}}` |
+| POST | `/api/diary/entries` | `{date, meal, foodId, portionId?, quantity}` | 201 the entry |
+| PUT | `/api/diary/entries/{id}` | `{meal, portionId?, quantity}` | 200 the entry |
+| DELETE | `/api/diary/entries/{id}` | - | 204 |
+| GET | `/api/foods/recent?limit=10` | - | 200 foods the user logged most recently, newest first |
+
+- `meal` is `BREAKFAST`, `LUNCH`, `DINNER` or `SNACK`. The date is the user's own local day, sent by the app.
+- `portionId` null means plain grams (or ml, following the food's basis) and `quantity` is the amount itself.
+- Nutrition is never sent by the client: the server calculates it from the food and stores it on the entry
+  (snapshot). Calories are rounded to whole numbers, macros to 0.1 g.
+- Errors: 400 for an unknown portion or an amount over 20,000 g/ml, 404 for an entry or food the user cannot see,
+  409 when editing an entry whose food was removed (it can only be deleted then).
+
 ## Structure (`com.calitrack`)
 
 Packages by feature: `auth`, `profile`, `goal`, `food`, `diary`, `weight`,

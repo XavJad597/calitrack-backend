@@ -92,4 +92,25 @@ public class FoodRepository {
                 rs.getBigDecimal("carbs_per_100"), rs.getBigDecimal("fat_per_100"), rs.getBoolean("verified"),
                 rs.getString("image_ref"), defaultPortion);
     }
+
+    /** The user's most recently logged foods, each once, newest first. */
+    public List<FoodSummary> findRecentlyLogged(UUID userId, int limit) {
+        return jdbc.sql("SELECT " + SUMMARY_COLUMNS + """
+                       , p.id AS portion_id, p.label AS portion_label, p.amount AS portion_amount
+                FROM (SELECT food_id, max(created_at) AS last_logged
+                      FROM diary_entries
+                      WHERE user_id = :userId AND food_id IS NOT NULL
+                      GROUP BY food_id
+                      ORDER BY last_logged DESC
+                      LIMIT :limit) recent
+                JOIN foods f ON f.id = recent.food_id
+                LEFT JOIN food_portions p ON p.food_id = f.id AND p.is_default
+                WHERE f.owner_id IS NULL OR f.owner_id = :userId
+                ORDER BY recent.last_logged DESC
+                """)
+                .param("userId", userId)
+                .param("limit", limit)
+                .query(FoodRepository::toSummary)
+                .list();
+    }
 }

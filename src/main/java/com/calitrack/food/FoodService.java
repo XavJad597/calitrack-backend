@@ -10,4 +10,7 @@ public interface FoodService {
 
     /** A food with all its portions; 404 if it does not exist or is another user's custom food. */
     FoodDetail get(UUID userId, long foodId);
+
+    /** The user's most recently logged foods, newest first; limit is clamped to 1..50. */
+    List<FoodSummary> recent(UUID userId, int limit);
 }

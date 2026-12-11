@@ -32,4 +32,10 @@ public class FoodController {
     public FoodDetail get(@AuthenticationPrincipal Jwt jwt, @PathVariable("id") long id) {
         return foodService.get(CurrentUser.id(jwt), id);
     }
+
+    @GetMapping("/recent")
+    public List<FoodSummary> recent(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam(name = "limit", defaultValue = "10") int limit) {
+        return foodService.recent(CurrentUser.id(jwt), limit);
+    }
 }

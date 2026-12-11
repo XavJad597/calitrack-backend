@@ -35,4 +35,10 @@ public class DefaultFoodService implements FoodService {
     public FoodDetail get(UUID userId, long foodId) {
         return foods.findVisible(userId, foodId).orElseThrow(() -> ApiException.notFound("Food not found"));
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FoodSummary> recent(UUID userId, int limit) {
+        return foods.findRecentlyLogged(userId, Math.max(1, Math.min(limit, MAX_LIMIT)));
+    }
 }
