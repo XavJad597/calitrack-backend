@@ -11,6 +11,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.calitrack.common.CurrentUser;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/foods")
@@ -37,5 +42,11 @@ public class FoodController {
     public List<FoodSummary> recent(@AuthenticationPrincipal Jwt jwt,
             @RequestParam(name = "limit", defaultValue = "10") int limit) {
         return foodService.recent(CurrentUser.id(jwt), limit);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public FoodDetail create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateFoodRequest request) {
+        return foodService.create(CurrentUser.id(jwt), request);
     }
 }

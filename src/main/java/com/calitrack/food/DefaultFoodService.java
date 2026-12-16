@@ -7,12 +7,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calitrack.common.ApiException;
+import java.math.BigDecimal;
+import java.util.Objects;
+import java.util.stream.Stream;
+import org.springframework.dao.DuplicateKeyException;
 
 @Service
 public class DefaultFoodService implements FoodService {
 
     static final int MIN_SEARCH_LENGTH = 2;
     static final int MAX_LIMIT = 50;
+    static final BigDecimal MAX_MACRO_GRAMS_PER_100 = BigDecimal.valueOf(100);
 
     private final FoodRepository foods;
 
@@ -40,5 +45,46 @@ public class DefaultFoodService implements FoodService {
     @Transactional(readOnly = true)
     public List<FoodSummary> recent(UUID userId, int limit) {
         return foods.findRecentlyLogged(userId, Math.max(1, Math.min(limit, MAX_LIMIT)));
+    }
+
+    @Override
+    @Transactional
+    public FoodDetail create(UUID userId, CreateFoodRequest request) {
+        List<CreateFoodRequest.PortionRequest> portions = request.portions() == null ? List.of() : request.portions();
+        checkPlausible(request, portions);
+
+        String source = request.share() ? "COMMUNITY" : "CUSTOM";
+        long foodId;
+        try {
+            foodId = foods.insertFood(userId, source, request.name().trim(), blankToNull(request.brand()),
+                    request.barcode(), request.basis(), request.kcalPer100(), request.proteinPer100(),
+                    request.carbsPer100(), request.fatPer100());
+        } catch (DuplicateKeyException duplicate) {
+            throw ApiException.conflict("A product with this barcode is already in the database");
+        }
+        foods.insertPortions(foodId, portions.stream()
+                .map(portion -> new CreateFoodRequest.PortionRequest(portion.label().trim(), portion.amount()))
+                .toList());
+        return foods.findVisible(userId, foodId).orElseThrow();
+    }
+
+    private static void checkPlausible(CreateFoodRequest request, List<CreateFoodRequest.PortionRequest> portions) {
+        BigDecimal macroGrams = Stream.of(request.proteinPer100(), request.carbsPer100(), request.fatPer100())
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (macroGrams.compareTo(MAX_MACRO_GRAMS_PER_100) > 0) {
+            throw ApiException.badRequest("proteinPer100", "Protein, carbs and fat add up to more than 100 g");
+        }
+        if (request.barcode() != null && !request.share()) {
+            throw ApiException.badRequest("barcode", "A barcode can only be added to a shared food");
+        }
+        long distinctLabels = portions.stream().map(portion -> portion.label().trim().toLowerCase()).distinct().count();
+        if (distinctLabels != portions.size()) {
+            throw ApiException.badRequest("portions", "Each portion needs a different name");
+        }
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.trim();
     }
 }

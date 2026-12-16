@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import java.math.BigDecimal;
 
 /**
  * A user sees every shared food (OFF, SEED, COMMUNITY) and their own CUSTOM foods, never another
@@ -112,5 +113,38 @@ public class FoodRepository {
                 .param("limit", limit)
                 .query(FoodRepository::toSummary)
                 .list();
+    }
+
+    /** Inserts a food and returns its id. CUSTOM foods belong to the user, COMMUNITY foods only remember the creator. */
+    public long insertFood(UUID userId, String source, String name, String brand, String barcode, String basis,
+            BigDecimal kcalPer100, BigDecimal proteinPer100, BigDecimal carbsPer100, BigDecimal fatPer100) {
+        boolean custom = "CUSTOM".equals(source);
+        return jdbc.sql("""
+                INSERT INTO foods (source, name, brand, barcode, basis, kcal_per_100, protein_per_100,
+                                   carbs_per_100, fat_per_100, owner_id, created_by, verified)
+                VALUES (:source, :name, :brand, :barcode, :basis, :kcal, :protein, :carbs, :fat,
+                        :ownerId, :createdBy, false)
+                RETURNING id
+                """)
+                .param("source", source).param("name", name).param("brand", brand).param("barcode", barcode)
+                .param("basis", basis).param("kcal", kcalPer100).param("protein", proteinPer100)
+                .param("carbs", carbsPer100).param("fat", fatPer100)
+                .param("ownerId", custom ? userId : null).param("createdBy", custom ? null : userId)
+                .query(Long.class)
+                .single();
+    }
+
+    /** The first portion is the default one. */
+    public void insertPortions(long foodId, List<CreateFoodRequest.PortionRequest> portions) {
+        for (int index = 0; index < portions.size(); index++) {
+            jdbc.sql("""
+                    INSERT INTO food_portions (food_id, label, amount, is_default, sort_order)
+                    VALUES (:foodId, :label, :amount, :isDefault, :sortOrder)
+                    """)
+                    .param("foodId", foodId).param("label", portions.get(index).label())
+                    .param("amount", portions.get(index).amount()).param("isDefault", index == 0)
+                    .param("sortOrder", index)
+                    .update();
+        }
     }
 }

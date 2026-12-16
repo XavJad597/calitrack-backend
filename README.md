@@ -65,6 +65,19 @@ All endpoints need the Bearer access token; the user id always comes from the to
 - Errors: 400 for an unknown portion or an amount over 20,000 g/ml, 404 for an entry or food the user cannot see,
   409 when editing an entry whose food was removed (it can only be deleted then).
 
+## Create food API
+
+`POST /api/foods` (Bearer token) creates a food and returns the full detail (201).
+
+Body: `{name, brand?, basis: "G"|"ML", kcalPer100, proteinPer100?, carbsPer100?, fatPer100?, share, barcode?, portions[]}`
+where a portion is `{label, amount}` (max 5; the first one becomes the default).
+
+- `share=false` makes a private `CUSTOM` food, only visible to its owner. `share=true` makes a `COMMUNITY` food
+  (unverified) that everyone can find and log.
+- A `barcode` (8-14 digits) is only allowed on shared foods. A barcode already in the database gives 409.
+- 400 with an `errors` map for: calories over 1,000 per 100, macros over 100 g or adding up to more than 100 g,
+  duplicate portion names.
+
 ## Structure (`com.calitrack`)
 
 Packages by feature: `auth`, `profile`, `goal`, `food`, `diary`, `weight`,

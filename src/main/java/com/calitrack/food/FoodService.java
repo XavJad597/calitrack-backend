@@ -13,4 +13,10 @@ public interface FoodService {
 
     /** The user's most recently logged foods, newest first; limit is clamped to 1..50. */
     List<FoodSummary> recent(UUID userId, int limit);
+
+    /**
+     * Saves a new food: private (CUSTOM) or, when shared, COMMUNITY and unverified.
+     * 400 for implausible values, 409 if the barcode already exists.
+     */
+    FoodDetail create(UUID userId, CreateFoodRequest request);
 }
