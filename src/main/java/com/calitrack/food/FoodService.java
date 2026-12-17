@@ -19,4 +19,10 @@ public interface FoodService {
      * 400 for implausible values, 409 if the barcode already exists.
      */
     FoodDetail create(UUID userId, CreateFoodRequest request);
+
+    /**
+     * Looks a scanned barcode up in our own database. A UPC-A code (12 digits) and its EAN-13 form
+     * (leading zero) match each other. 400 if the code is not 8 to 14 digits, 404 if unknown.
+     */
+    FoodDetail findByBarcode(UUID userId, String barcode);
 }

@@ -49,4 +49,9 @@ public class FoodController {
     public FoodDetail create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateFoodRequest request) {
         return foodService.create(CurrentUser.id(jwt), request);
     }
+
+    @GetMapping("/barcode/{code}")
+    public FoodDetail byBarcode(@AuthenticationPrincipal Jwt jwt, @PathVariable("code") String code) {
+        return foodService.findByBarcode(CurrentUser.id(jwt), code);
+    }
 }

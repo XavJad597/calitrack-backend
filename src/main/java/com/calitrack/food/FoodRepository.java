@@ -147,4 +147,18 @@ public class FoodRepository {
                     .update();
         }
     }
+
+    /** Id of the best visible food for any of the barcodes: curated first, then OFF, then community. */
+    public Optional<Long> findIdByBarcode(UUID userId, List<String> barcodes) {
+        return jdbc.sql("""
+                SELECT f.id FROM foods f
+                WHERE f.barcode IN (:barcodes) AND (f.owner_id IS NULL OR f.owner_id = :userId)
+                ORDER BY CASE f.source WHEN 'SEED' THEN 0 WHEN 'OFF' THEN 1 ELSE 2 END, f.id
+                LIMIT 1
+                """)
+                .param("barcodes", barcodes)
+                .param("userId", userId)
+                .query(Long.class)
+                .optional();
+    }
 }

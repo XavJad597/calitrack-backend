@@ -65,6 +65,46 @@ class DefaultFoodServiceTest {
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
+    // ---- barcode ----
+
+    @Test
+    void findByBarcodeReturnsTheMatchingFood() {
+        FoodDetail detail = new FoodDetail(5, "OFF", "Pindakaas", null, "8710398000000", "G", new BigDecimal("600"),
+                null, null, null, true, null, List.of());
+        when(repo.findIdByBarcode(USER, List.of("8710398000000"))).thenReturn(Optional.of(5L));
+        when(repo.findVisible(USER, 5L)).thenReturn(Optional.of(detail));
+
+        assertThat(service.findByBarcode(USER, " 8710398000000 ")).isEqualTo(detail);
+    }
+
+    @Test
+    void findByBarcodeMatchesUpcAAndEan13Forms() {
+        when(repo.findIdByBarcode(any(), any())).thenReturn(Optional.empty());
+
+        badRequest(() -> service.findByBarcode(USER, "012345678905"));
+        badRequest(() -> service.findByBarcode(USER, "0012345678905"));
+
+        verify(repo).findIdByBarcode(USER, List.of("012345678905", "0012345678905"));
+        verify(repo).findIdByBarcode(USER, List.of("0012345678905", "012345678905"));
+    }
+
+    @Test
+    void findByBarcodeIs404WhenUnknown() {
+        when(repo.findIdByBarcode(any(), any())).thenReturn(Optional.empty());
+
+        assertThat(badRequest(() -> service.findByBarcode(USER, "8710398000000")).getStatus())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void findByBarcodeRejectsNonDigitsAndBadLengths() {
+        for (String bad : new String[] { "abc12345678", "1234567", "123456789012345", " " }) {
+            assertThat(badRequest(() -> service.findByBarcode(USER, bad)).getFieldErrors())
+                    .containsKey("barcode");
+        }
+        verify(repo, never()).findIdByBarcode(any(), any());
+    }
+
     // ---- create ----
 
     private static CreateFoodRequest food(boolean share, String barcode, String protein, String carbs, String fat,

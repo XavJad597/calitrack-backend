@@ -10,6 +10,7 @@ import com.calitrack.common.ApiException;
 import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.stream.Stream;
+import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
 
 @Service
@@ -18,6 +19,7 @@ public class DefaultFoodService implements FoodService {
     static final int MIN_SEARCH_LENGTH = 2;
     static final int MAX_LIMIT = 50;
     static final BigDecimal MAX_MACRO_GRAMS_PER_100 = BigDecimal.valueOf(100);
+    private static final Pattern BARCODE_PATTERN = Pattern.compile("[0-9]{8,14}");
 
     private final FoodRepository foods;
 
@@ -86,5 +88,28 @@ public class DefaultFoodService implements FoodService {
 
     private static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.trim();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public FoodDetail findByBarcode(UUID userId, String barcode) {
+        String code = barcode == null ? "" : barcode.trim();
+        if (!BARCODE_PATTERN.matcher(code).matches()) {
+            throw ApiException.badRequest("barcode", "A barcode has 8 to 14 digits");
+        }
+        long foodId = foods.findIdByBarcode(userId, equivalentBarcodes(code))
+                .orElseThrow(() -> ApiException.notFound("No product with this barcode"));
+        return foods.findVisible(userId, foodId).orElseThrow();
+    }
+
+    /** UPC-A and EAN-13 are the same code, the EAN form just has a leading zero. */
+    static List<String> equivalentBarcodes(String code) {
+        if (code.length() == 12) {
+            return List.of(code, "0" + code);
+        }
+        if (code.length() == 13 && code.startsWith("0")) {
+            return List.of(code, code.substring(1));
+        }
+        return List.of(code);
     }
 }
