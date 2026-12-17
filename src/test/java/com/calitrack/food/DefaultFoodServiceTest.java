@@ -22,12 +22,14 @@ import static org.mockito.ArgumentMatchers.eq;
 import java.math.BigDecimal;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DuplicateKeyException;
+import com.calitrack.food.off.OffProductImporter;
 
 class DefaultFoodServiceTest {
 
     private static final UUID USER = UUID.randomUUID();
     private final FoodRepository repo = mock(FoodRepository.class);
-    private final DefaultFoodService service = new DefaultFoodService(repo);
+    private final OffProductImporter offImporter = mock(OffProductImporter.class);
+    private final DefaultFoodService service = new DefaultFoodService(repo, offImporter);
 
     @Test
     void searchTrimsTextAndPassesLimit() {
@@ -86,6 +88,27 @@ class DefaultFoodServiceTest {
 
         verify(repo).findIdByBarcode(USER, List.of("012345678905", "0012345678905"));
         verify(repo).findIdByBarcode(USER, List.of("0012345678905", "012345678905"));
+    }
+
+    @Test
+    void findByBarcodeImportsFromOpenFoodFactsOnAMiss() {
+        FoodDetail detail = new FoodDetail(9, "OFF", "Nutella", "Ferrero", "3017620422003", "G",
+                new BigDecimal("539"), null, null, null, false, null, List.of());
+        when(repo.findIdByBarcode(USER, List.of("3017620422003"))).thenReturn(Optional.empty());
+        when(offImporter.importByBarcode("3017620422003")).thenReturn(Optional.of(9L));
+        when(repo.findVisible(USER, 9L)).thenReturn(Optional.of(detail));
+
+        assertThat(service.findByBarcode(USER, "3017620422003")).isEqualTo(detail);
+    }
+
+    @Test
+    void findByBarcodeSkipsOpenFoodFactsWhenWeAlreadyHaveIt() {
+        when(repo.findIdByBarcode(USER, List.of("8710398000000"))).thenReturn(Optional.of(5L));
+        when(repo.findVisible(USER, 5L)).thenReturn(Optional.of(mock(FoodDetail.class)));
+
+        service.findByBarcode(USER, "8710398000000");
+
+        verify(offImporter, never()).importByBarcode(any());
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.stream.Stream;
 import java.util.regex.Pattern;
+import com.calitrack.food.off.OffProductImporter;
 import org.springframework.dao.DuplicateKeyException;
 
 @Service
@@ -22,9 +23,11 @@ public class DefaultFoodService implements FoodService {
     private static final Pattern BARCODE_PATTERN = Pattern.compile("[0-9]{8,14}");
 
     private final FoodRepository foods;
+    private final OffProductImporter offImporter;
 
-    public DefaultFoodService(FoodRepository foods) {
+    public DefaultFoodService(FoodRepository foods, OffProductImporter offImporter) {
         this.foods = foods;
+        this.offImporter = offImporter;
     }
 
     @Override
@@ -90,14 +93,15 @@ public class DefaultFoodService implements FoodService {
         return text == null || text.isBlank() ? null : text.trim();
     }
 
+    // Not read-only transactional: a miss imports from Open Food Facts, which writes.
     @Override
-    @Transactional(readOnly = true)
     public FoodDetail findByBarcode(UUID userId, String barcode) {
         String code = barcode == null ? "" : barcode.trim();
         if (!BARCODE_PATTERN.matcher(code).matches()) {
             throw ApiException.badRequest("barcode", "A barcode has 8 to 14 digits");
         }
         long foodId = foods.findIdByBarcode(userId, equivalentBarcodes(code))
+                .or(() -> offImporter.importByBarcode(code))
                 .orElseThrow(() -> ApiException.notFound("No product with this barcode"));
         return foods.findVisible(userId, foodId).orElseThrow();
     }

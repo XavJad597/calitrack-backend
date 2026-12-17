@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
+import com.calitrack.food.off.OffProduct;
 
 /**
  * A user sees every shared food (OFF, SEED, COMMUNITY) and their own CUSTOM foods, never another
@@ -160,5 +161,37 @@ public class FoodRepository {
                 .param("userId", userId)
                 .query(Long.class)
                 .optional();
+    }
+
+    /** Stores or refreshes an OFF food and returns its id; a serving becomes the default portion if there is none yet. */
+    public long upsertOffFood(OffProduct product) {
+        long foodId = jdbc.sql("""
+                INSERT INTO foods (source, name, brand, barcode, basis, kcal_per_100, protein_per_100,
+                                   carbs_per_100, fat_per_100, verified, synced_at)
+                VALUES ('OFF', :name, :brand, :barcode, :basis, :kcal, :protein, :carbs, :fat, false, now())
+                ON CONFLICT (barcode, source) DO UPDATE
+                    SET name = EXCLUDED.name, brand = EXCLUDED.brand, basis = EXCLUDED.basis,
+                        kcal_per_100 = EXCLUDED.kcal_per_100, protein_per_100 = EXCLUDED.protein_per_100,
+                        carbs_per_100 = EXCLUDED.carbs_per_100, fat_per_100 = EXCLUDED.fat_per_100,
+                        synced_at = now(), updated_at = now()
+                RETURNING id
+                """)
+                .param("name", product.name()).param("brand", product.brand()).param("barcode", product.barcode())
+                .param("basis", product.basis()).param("kcal", product.kcalPer100())
+                .param("protein", product.proteinPer100()).param("carbs", product.carbsPer100())
+                .param("fat", product.fatPer100())
+                .query(Long.class)
+                .single();
+        if (product.servingAmount() != null) {
+            jdbc.sql("""
+                    INSERT INTO food_portions (food_id, label, amount, is_default, sort_order)
+                    SELECT :foodId, :label, :amount, true, 0
+                    WHERE NOT EXISTS (SELECT 1 FROM food_portions WHERE food_id = :foodId)
+                    """)
+                    .param("foodId", foodId).param("label", product.servingLabel())
+                    .param("amount", product.servingAmount())
+                    .update();
+        }
+        return foodId;
     }
 }

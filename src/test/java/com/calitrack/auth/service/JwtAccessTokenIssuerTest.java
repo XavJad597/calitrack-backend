@@ -18,8 +18,8 @@ import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
-import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
@@ -72,7 +72,7 @@ class JwtAccessTokenIssuerTest {
         JwtTimestampValidator timestamp = new JwtTimestampValidator(Duration.ZERO);
         timestamp.setClock(Clock.fixed(at, ZoneOffset.UTC));
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                timestamp, JwtValidators.createDefaultWithIssuer(JwtConfig.ISSUER)));
+                timestamp, new JwtIssuerValidator(JwtConfig.ISSUER)));
         return decoder;
     }
 }
